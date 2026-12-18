@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bamboo Bambi</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      min-height: 100vh;
+      background: #0a0d16;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      user-select: none;
+      overflow: hidden;
+      position: relative;
+      transition: background 0.45s ease;
+    }
+
+    body.mode-ruins {
+      background: #14090c;
+    }
+
+    body.mode-meadow {
+      background: #7dd3fc;
+      color: #0f172a;
+    }
+
+    /* พื้นหลังเกม Pixel เลื่อนข้าง (กลางคืนกระโดดตึก / ผู้หญิงแก่+แมวกระโดดตึก) */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* พื้นหลังโหมดออกกำลังกาย */
+    #meadow-bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* พื้นหลังเต็มจอตอน "คนโกหก" */
+    #ruins-bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* คัตซีนอุกกาบาต / ผู้หญิงแก่ / ผู้หญิงผมบ๊อบยกบาร์เบล */
+    .cutscene-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      background: #090d16;
+    }
+
+    .cutscene-overlay.active {
+      opacity: 1;
+    }
+
+    .cutscene-overlay canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 1120px;
+      min-height: 84vh;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* หน้า 1 */
+    #screen-intro {
+      cursor: pointer;
+      width: 100%;
+      max-width: 100%;
+      padding: 24px 12px;
+    }
+
+    .hero-title {
+      font-size: clamp(1.35rem, 5.4vw, 4.6rem);
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      text-shadow: 0 6px 20px rgba(0, 0, 0, 0.9);
+    }
+
+    /* หน้า 2 */
+    .tri-stage {
+      width: min(580px, 92vw);
+      aspect-ratio: 1 / 1;
+      position: relative;
+      margin-bottom: 4vh;
+    }
+
+    .pixel-circle {
+      position: absolute;
+      width: 42%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: 2.15px solid rgba(255, 255, 255, 0.34);
+      background: rgba(13, 16, 23, 0.88);
+      color: #f8fafc;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 12px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.7);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .pixel-circle:hover {
+      border-color: rgba(255, 255, 255, 0.85);
+      background: rgba(22, 28, 40, 0.95);
+    }
+
+    .pixel-circle:active {
+      filter: brightness(0.95);
+    }
+
+    .circle-tired {
+      top: 2%;
+      left: 2%;
+    }
+
+    .circle-workout {
+      top: 2%;
+      right: 2%;
+      overflow: visible;
+    }
+
+    .circle-not-ready {
+      bottom: 3%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .circle-tired:hover,
+    .circle-workout:hover {
+      transform: scale(1.04);
+    }
+
+    .circle-not-ready:hover {
+      transform: translateX(-50%) scale(1.04);
+    }
+
+    /* เปลวไฟเสมือนจริงพุ่งขึ้นด้านบนตอนชี้ปุ่มออกกำลังกาย */
+    .real-fire-canvas {
+      position: absolute;
+      left: 50%;
+      bottom: 12%;
+      transform: translateX(-50%);
+      width: 118%;
+      height: 115%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      mix-blend-mode: screen;
+      z-index: 3;
+    }
+
+    .circle-workout:hover .real-fire-canvas,
+    .circle-workout:focus-visible .real-fire-canvas {
+      opacity: 1;
+    }
+
+    .circle-workout:hover,
+    .circle-workout:focus-visible {
+      border-color: #fb923c;
+      box-shadow: 0 0 22px rgba(251, 146, 60, 0.55);
+    }
+
+    .pixel-canvas {
+      position: relative;
+      z-index: 1;
+      width: 58%;
+      height: 58%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      pointer-events: none;
+    }
+
+    .circle-label {
+      position: relative;
+      z-index: 1;
+      margin-top: -12px;
+      font-size: clamp(0.85rem, 1.9vw, 1.12rem);
+      font-weight: 800;
+      line-height: 1.15;
+      pointer-events: none;
+    }
+
+    /* หน้า 3 ปกติ (เหนื่อย / คนโกหก ขี้ตั๋วเว้ย) */
+    #screen-result {
+      gap: 12px;
+    }
+
+    #screen-result.ruins-mode,
+    #screen-result.elder-mode {
+      justify-content: flex-start;
+      padding-top: 4vh;
+    }
+
+    #screen-result.ruins-mode #result-back-btn,
+    #screen-result.elder-mode #result-back-btn {
+      margin-top: auto;
+      margin-bottom: 3vh;
+    }
+
+    .result-emoji {
+      font-size: clamp(2.4rem, 6.2vw, 3.8rem);
+      line-height: 1.1;
+    }
+
+    .result-text {
+      font-size: clamp(2.1rem, 6.2vw, 3.7rem);
+      font-weight: 900;
+      line-height: 1.2;
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.92);
+    }
+
+    /* หน้าสมุดเปิดหน้า: เฟสแรก */
+    #screen-phase1 {
+      justify-content: flex-start;
+      padding-top: 2.5vh;
+      gap: 14px;
+    }
+
+    .book-spread {
+      width: min(1020px, 96vw);
+      min-height: min(390px, 49vh);
+      display: grid;
+      grid-template-columns: 0.72fr 1.28fr;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      border-radius: 24px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.2);
+      position: relative;
+      overflow: hidden;
+      color: #0f172a;
+    }
+
+    .book-spread::after {
+      content: "";
+      position: absolute;
+      top: 8%;
+      bottom: 8%;
+      left: 41.8%;
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        transparent,
+        rgba(15, 23, 42, 0.25) 18%,
+        rgba(15, 23, 42, 0.42) 50%,
+        rgba(15, 23, 42, 0.25) 82%,
+        transparent
+      );
+      pointer-events: none;
+    }
+
+    .book-left {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      gap: 8px;
+    }
+
+    .good-badge {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 900;
+      color: #0284c7;
+      opacity: 0;
+      transform: translateX(76px);
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    }
+
+    .good-badge.slide-left {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .book-right {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 18px clamp(24px, 4.5vw, 56px);
+      gap: 8px;
+      opacity: 0;
+      transform: translateX(24px);
+      transition: transform 0.5s ease 0.16s, opacity 0.5s ease 0.16s;
+    }
+
+    .book-right.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .phase-heading {
+      font-size: clamp(1.35rem, 2.6vw, 1.95rem);
+      font-weight: 900;
+      color: #0369a1;
+      border-bottom: 2px solid rgba(3, 105, 161, 0.28);
+      padding-bottom: 4px;
+      width: fit-content;
+    }
+
+    .phase-block-title {
+      font-size: clamp(0.95rem, 1.6vw, 1.12rem);
+      font-weight: 800;
+      color: #b45309;
+      margin-top: 2px;
+    }
+
+    .phase-copy {
+      max-width: 56ch;
+      font-size: clamp(0.86rem, 1.38vw, 0.99rem);
+      line-height: 1.58;
+      color: #1e293b;
+    }
+
+    .phase-flow {
+      font-weight: 800;
+      color: #0369a1;
+      background: rgba(125, 211, 252, 0.35);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: clamp(0.84rem, 1.32vw, 0.96rem);
+    }
+
+    .phase-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* หน้าเฟสสอง & เฟสสาม */
+    #screen-phase2,
+    #screen-phase3 {
+      justify-content: flex-start;
+      padding-top: 4vh;
+      gap: 14px;
+    }
+
+    .phase2-box {
+      max-width: 760px;
+      width: 95vw;
+      padding: 26px 28px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+    }
+
+    .phase3-joke {
+      font-size: clamp(1.3rem, 3vw, 2rem);
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.4;
+    }
+
+    .back-btn,
+    .next-btn {
+      padding: 10px 22px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .next-btn {
+      background: #0284c7;
+      border-color: rgba(255, 255, 255, 0.65);
+    }
+
+    .back-btn:hover {
+      background: #1e293b;
+    }
+
+    .next-btn:hover {
+      background: #0369a1;
+    }
+
+    .back-btn:active,
+    .next-btn:active {
+      transform: scale(0.97);
+    }
+
+    @media (max-width: 780px) {
+      .book-spread {
+        grid-template-columns: 1fr;
+        min-height: auto;
+      }
+
+      .book-spread::after {
+        display: none;
+      }
+
+      .book-left {
+        padding-bottom: 4px;
+      }
+
+      .book-right {
+        padding: 12px 20px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- พื้นหลังเกม Pixel เลื่อนข้าง (กลางคืนกระโดดตึก / ผู้หญิงแก่+แมวกระโดดตึก) -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- พื้นหลังโหมดออกกำลังกาย -->
+  <canvas id="meadow-bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- พื้นหลังเต็มจอ: ซากตึกโกหก -->
+  <canvas id="ruins-bg-canvas" width="240" height="120" aria-hidden="true"></canvas>
+
+  <!-- คัตซีนอุกกาบาต -->
+  <div id="meteor-cutscene" class="cutscene-overlay" aria-hidden="true">
+    <canvas id="meteor-canvas"></canvas>
+  </div>
+
+  <!-- คัตซีนผู้หญิงแก่ถือไม้เท้าเดินมานอนที่เตียง -->
+  <div id="elder-cutscene" class="cutscene-overlay" aria-hidden="true">
+    <canvas id="elder-canvas" width="240" height="120"></canvas>
+  </div>
+
+  <!-- คัตซีนผู้หญิงผมบ๊อบสะบัดชุดคลุมออกเป็นชุดออกกำลังกาย + ยกบาร์เบล shoulder press -->
+  <div id="bob-cutscene" class="cutscene-overlay" aria-hidden="true">
+    <canvas id="bob-canvas" width="240" height="120"></canvas>
+  </div>
+
+  <!-- หน้า 1 -->
+  <main id="screen-intro" class="screen active">
+    <h1 class="hero-title">วันนี้พร้อมขยับตัวหรือยัง</h1>
+  </main>
+
+  <!-- หน้า 2 -->
+  <section id="screen-choice" class="screen" aria-label="เลือกคำตอบ">
+    <div class="tri-stage">
+
+      <!-- ซ้ายบน -->
+      <button class="pixel-circle circle-tired" type="button" data-choice="tired" aria-label="ฉ้านเหนื่อย ฉ้านชราา">
+        <canvas id="canvas-tired" class="pixel-canvas" width="24" height="24"></canvas>
+        <span class="circle-label">ฉ้านเหนื่อย ฉ้านชราา</span>
+      </button>
+
+      <!-- ขวาบน -->
+      <button class="pixel-circle circle-workout" type="button" data-choice="workout" aria-label="ออกกำลังกายก็ได้">
+        <canvas id="canvas-real-fire" class="real-fire-canvas" width="180" height="190" aria-hidden="true"></canvas>
+        <canvas id="canvas-workout" class="pixel-canvas" width="24" height="24"></canvas>
+        <span class="circle-label">ออกกำลังกายก็ได้</span>
+      </button>
+
+      <!-- ล่าง -->
+      <button class="pixel-circle circle-not-ready" type="button" data-choice="not-ready" aria-label="ยังไม่พร้อมว้อย">
+        <canvas id="canvas-not-ready" class="pixel-canvas" width="24" height="24"></canvas>
+        <span class="circle-label">ยังไม่พร้อมว้อย</span>
+      </button>
+
+    </div>
+  </section>
+
+  <!-- หน้า 3: เหนื่อย / คนโกหก ขี้ตั๋วเว้ย -->
+  <section id="screen-result" class="screen" aria-live="polite">
+    <div id="result-emoji" class="result-emoji" aria-hidden="true"></div>
+    <h2 id="result-text" class="result-text"></h2>
+    <button id="result-back-btn" class="back-btn" type="button">กลับไปเลือกออกกำลังกาย</button>
+  </section>
+
+  <!-- หน้าเฟสแรก (สมุดเปิดหน้า) -->
+  <section id="screen-phase1" class="screen" aria-live="polite">
+    <div class="book-spread">
+      <div class="book-left">
+        <div id="good-badge" class="good-badge">ดีมาก</div>
+        <div class="result-emoji" aria-hidden="true">💪😄</div>
+      </div>
+
+      <div id="book-right" class="book-right">
+        <h2 class="phase-heading">เฟสแรก</h2>
+        <div class="phase-block-title">คุมอาหาร</div>
+        <p class="phase-copy">
+          กินไข่ต้มตอนเช้า 2 ฟองดูก่อนเพื่อให้อยู่ท้อง ตอนเที่ยงลดน้ำหวานกินสัก 7 ส่วน 10 ก็พอคิดซะว่าซื้อน้ำหวานได้น้อยลง มื้อค่ำกินปกติ ตอนแรกเธออาจจะอ้วนขึ้นนะเพราะกินเช้าเพิ่มแล้วยังลดน้ำหวานกับออกกำลังกายไม่เยอะพอ
+        </p>
+        <div class="phase-block-title">ออกกำลังกาย</div>
+        <p class="phase-copy">
+          ด้วยการเดิน 40-50 นาที อย่างน้อย 4 วันต่อสัปดาห์ ช่วงแรกๆ ไม่ไหวเอาแค่ 25-30 นาทีก่อนก็ได้ ถ้างานเยอะยังหาเวลาไม่ได้เอาแค่ เสาร์-อาทิตย์ 2 วันก่อน อย่างน้อยก็ดีกว่าไม่ออกนะ
+        </p>
+      </div>
+    </div>
+
+    <div class="phase-actions">
+      <button id="to-phase2-btn" class="next-btn" type="button">เฟสสอง</button>
+      <button class="back-btn reset-choice-btn" type="button">กลับไปเลือกใหม่</button>
+    </div>
+  </section>
+
+  <!-- หน้าเฟสสอง -->
+  <section id="screen-phase2" class="screen" aria-live="polite">
+    <div class="phase2-box">
+      <h2 class="phase-heading">เฟสสอง</h2>
+      <div class="phase-flow">
+        เดินเร็ว &gt; เดินชันความเร็ว 3.0 - 3.5 ชัน 3 &gt; เริ่มเวท + เลือกคาดิโอว่าจะเดินเร็วชัน/ปั่นจักรยาน/ว่ายน้ำ
+      </div>
+      <p class="phase-copy">
+        ช่วง 3-4 อาทิตย์แรกเดินปรับตัวไปก่อนตามแผนเลย (แต่ถ้าข้างนอกร้อนจนหงุดหงิด จะย้ายไปเดินลู่วิ่งในยิมเลยก็ได้นะ) เริ่มแรกให้เล่นแบบ Full Body อาทิตย์ละ 2-3 วัน รอบนึงประมาณ 35-45 นาทีพอ เน้นใช้เครื่องแมชชีนในยิมเป็นหลัก จะได้คุมง่ายและปลอดภัย สำหรับมือใหม่พักระหว่างเซตสัก 1-1.5 นาที เปลี่ยนท่าพักซัก 2 นาที ไม่ต้องรีบนะ ค่อยเป็นค่อยไป
+      </p>
+    </div>
+    <div class="phase-actions">
+      <button id="back-to-phase1-btn" class="next-btn" type="button">กลับไปเฟสแรก</button>
+      <button id="to-phase3-btn" class="next-btn" type="button">เฟสสาม</button>
+      <button class="back-btn reset-choice-btn" type="button">กลับไปเลือกใหม่</button>
+    </div>
+  </section>
+
+  <!-- หน้าเฟสสาม -->
+  <section id="screen-phase3" class="screen" aria-live="polite">
+    <div class="phase2-box">
+      <h2 class="phase-heading">เฟสสาม</h2>
+      <p class="phase3-joke">ยังไม่มีว้อย เธอจะมาถึงเฟสนี่เปล่าเหอะ 555</p>
+    </div>
+    <div class="phase-actions">
+      <button id="back-to-phase2-btn" class="next-btn" type="button">กลับไปเฟสสอง</button>
+      <button class="back-btn reset-choice-btn" type="button">กลับไปเลือกใหม่</button>
+    </div>
+  </section>
+
+  <script>
+    /* --- ระบบเปลี่ยนหน้า + สลับโหมดพื้นหลัง --- */
+    const introScreen = document.getElementById('screen-intro');
+    const choiceScreen = document.getElementById('screen-choice');
+    const resultScreen = document.getElementById('screen-result');
+    const phase1Screen = document.getElementById('screen-phase1');
+    const phase2Screen = document.getElementById('screen-phase2');
+    const phase3Screen = document.getElementById('screen-phase3');
+
+    const bgCanvas = document.getElementById('bg-canvas');
+    const meadowBgCanvas = document.getElementById('meadow-bg-canvas');
+    const ruinsBgCanvas = document.getElementById('ruins-bg-canvas');
+
+    const resultBackBtn = document.getElementById('result-back-btn');
+    const resultEmoji = document.getElementById('result-emoji');
+    const resultText = document.getElementById('result-text');
+    const goodBadge = document.getElementById('good-badge');
+    const bookRight = document.getElementById('book-right');
+
+    const allScreens = [introScreen, choiceScreen, resultScreen, phase1Screen, phase2Screen, phase3Screen];
+    let bgMode = 'city';
+    let isCutscenePlaying = false;
+
+    function setBgMode(mode) {
+      bgMode = mode;
+      document.body.classList.toggle('mode-ruins', mode === 'ruins');
+      document.body.classList.toggle('mode-meadow', mode === 'meadow');
+      bgCanvas.style.display = (mode === 'city' || mode === 'elderCity') ? 'block' : 'none';
+      meadowBgCanvas.style.display = mode === 'meadow' ? 'block' : 'none';
+      ruinsBgCanvas.style.display = mode === 'ruins' ? 'block' : 'none';
+    }
+
+    function showScreen(target) {
+      allScreens.forEach((s) => s.classList.toggle('active', s === target));
+    }
+
+    introScreen.addEventListener('click', () => {
+      setBgMode('city');
+      showScreen(choiceScreen);
+    });
+
+    document.querySelectorAll('.reset-choice-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setBgMode('city');
+        showScreen(choiceScreen);
+      });
+    });
+
+    resultBackBtn.addEventListener('click', () => {
+      setBgMode('city');
+      showScreen(choiceScreen);
+    });
+
+    document.getElementById('to-phase2-btn').addEventListener('click', () => {
+      setBgMode('meadow');
+      showScreen(phase2Screen);
+    });
+
+    document.getElementById('back-to-phase1-btn').addEventListener('click', () => {
+      setBgMode('meadow');
+      showScreen(phase1Screen);
+    });
+
+    document.getElementById('to-phase3-btn').addEventListener('click', () => {
+      setBgMode('meadow');
+      showScreen(phase3Screen);
+    });
+
+    document.getElementById('back-to-phase2-btn').addEventListener('click', () => {
+      setBgMode('meadow');
+      showScreen(phase2Screen);
+    });
+
+    /* --- ปุ่มเลือกในหน้า 2 --- */
+    document.querySelectorAll('.pixel-circle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (isCutscenePlaying) return;
+        const choice = btn.dataset.choice;
+
+        if (choice === 'workout') {
+          playBobWorkoutCutscene(() => {
+            setBgMode('meadow');
+            showScreen(phase1Screen);
+            goodBadge.classList.remove('slide-left');
+            bookRight.classList.remove('show');
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                goodBadge.classList.add('slide-left');
+                bookRight.classList.add('show');
+              });
+            });
+          });
+          return;
+        }
+
+        if (choice === 'not-ready') {
+          playMeteorCutscene(() => {
+            setBgMode('ruins');
+            resultScreen.classList.remove('elder-mode');
+            resultScreen.classList.add('ruins-mode');
+            resultEmoji.textContent = '🤥🙄';
+            resultText.textContent = 'คนโกหก ขี้ตั๋วเว้ย';
+            resultBackBtn.textContent = 'กลับไปเลือกออกกำลังกาย';
+            showScreen(resultScreen);
+          });
+          return;
+        }
+
+        if (choice === 'tired') {
+          playElderSleepCutscene(() => {
+            setBgMode('elderCity');
+            resultScreen.classList.remove('ruins-mode');
+            resultScreen.classList.add('elder-mode');
+            resultEmoji.textContent = '🪫🛋️';
+            resultText.textContent = 'เหนื่อยก็พักครับ';
+            resultBackBtn.textContent = 'กลับไปเลือกออกกำลังกาย';
+            showScreen(resultScreen);
+          });
+        }
+      });
+    });
+
+    /* --- คัตซีนผู้หญิงผมบ๊อบสะบัดชุดคลุมออกเป็นชุดออกกำลังกาย + barbell shoulder press --- */
+    const bobOverlay = document.getElementById('bob-cutscene');
+    const bCanvas = document.getElementById('bob-canvas');
+    const bCtx = bCanvas.getContext('2d');
+
+    function playBobWorkoutCutscene(onComplete) {
+      isCutscenePlaying = true;
+      bobOverlay.classList.add('active');
+      const startTime = performance.now();
+      const duration = 2100;
+
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        bCtx.fillStyle = '#0f172a';
+        bCtx.fillRect(0, 0, 240, 120);
+
+        bCtx.fillStyle = '#334155';
+        bCtx.fillRect(0, 94, 240, 26);
+
+        const cx = 120;
+        const baseY = 94;
+        const isSport = t >= 0.36;
+
+        if (t > 0.24 && t < 0.44) {
+          bCtx.fillStyle = 'rgba(244, 114, 182, 0.72)';
+          const spread = Math.round((t - 0.24) * 140);
+          bCtx.fillRect(cx - 12 - spread, baseY - 40, 10 + spread, 24);
+          bCtx.fillRect(cx + 2, baseY - 40, 10 + spread, 24);
+        }
+
+        bCtx.fillStyle = '#1e293b';
+        bCtx.fillRect(cx - 7, baseY - 56, 14, 6);
+        bCtx.fillRect(cx - 9, baseY - 52, 3, 12);
+        bCtx.fillRect(cx + 6, baseY - 52, 3, 12);
+
+        bCtx.fillStyle = '#fbd38d';
+        bCtx.fillRect(cx - 6, baseY - 50, 12, 9);
+        bCtx.fillStyle = '#0f172a';
+        bCtx.fillRect(cx - 3, baseY - 46, 2, 2);
+        bCtx.fillRect(cx + 2, baseY - 46, 2, 2);
+
+        if (!isSport) {
+          bCtx.fillStyle = '#f472b6';
+          bCtx.fillRect(cx - 12, baseY - 41, 24, 27);
+          bCtx.fillStyle = '#fbcfe8';
+          bCtx.fillRect(cx - 14, baseY - 22, 28, 8);
+          bCtx.fillStyle = '#fbd38d';
+          bCtx.fillRect(cx - 4, baseY - 14, 3, 14);
+          bCtx.fillRect(cx + 2, baseY - 14, 3, 14);
+        } else {
+          bCtx.fillStyle = '#ec4899';
+          bCtx.fillRect(cx - 8, baseY - 41, 16, 16);
+          bCtx.fillStyle = '#0f172a';
+          bCtx.fillRect(cx - 7, baseY - 25, 6, 25);
+          bCtx.fillRect(cx + 2, baseY - 25, 6, 25);
+
+          const pressProg = Math.min(1, (t - 0.36) / 0.64);
+          const lift = Math.round(Math.sin(pressProg * Math.PI * 2.5) * 14 + 14);
+          const barY = baseY - 42 - lift;
+
+          bCtx.fillStyle = '#fbd38d';
+          bCtx.fillRect(cx - 11, barY, 3, baseY - 41 - barY);
+          bCtx.fillRect(cx + 9, barY, 3, baseY - 41 - barY);
+
+          bCtx.fillStyle = '#e2e8f0';
+          bCtx.fillRect(cx - 28, barY - 2, 56, 3);
+          bCtx.fillStyle = '#ef4444';
+          bCtx.fillRect(cx - 32, barY - 8, 5, 15);
+          bCtx.fillRect(cx + 28, barY - 8, 5, 15);
+          bCtx.fillStyle = '#facc15';
+          bCtx.fillRect(cx - 26, barY - 6, 4, 11);
+          bCtx.fillRect(cx + 23, barY - 6, 4, 11);
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          bobOverlay.classList.remove('active');
+          isCutscenePlaying = false;
+          onComplete();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    /* --- คัตซีนผู้หญิงแก่ถือไม้เท้าเดินมานอนที่เตียง --- */
+    const elderOverlay = document.getElementById('elder-cutscene');
+    const eCanvas = document.getElementById('elder-canvas');
+    const eCtx = eCanvas.getContext('2d');
+
+    function playElderSleepCutscene(onComplete) {
+      isCutscenePlaying = true;
+      elderOverlay.classList.add('active');
+      const startTime = performance.now();
+      const duration = 1700;
+
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        eCtx.fillStyle = '#0e1322';
+        eCtx.fillRect(0, 0, 240, 120);
+
+        eCtx.fillStyle = '#252d42';
+        eCtx.fillRect(0, 94, 240, 26);
+
+        const bx = 152;
+        const by = 78;
+        eCtx.fillStyle = '#60a5fa';
+        eCtx.fillRect(bx, by, 58, 16);
+        eCtx.fillStyle = '#f8fafc';
+        eCtx.fillRect(bx + 4, by - 4, 16, 6);
+        eCtx.fillStyle = '#38bdf8';
+        eCtx.fillRect(bx + 22, by - 2, 32, 8);
+
+        if (t < 0.72) {
+          const walkProg = t / 0.72;
+          const x = Math.round(24 + walkProg * 124);
+          const bob = Math.abs(Math.sin(now * 0.015)) * 2;
+          const y = Math.round(94 - bob);
+
+          eCtx.fillStyle = '#e2e8f0';
+          eCtx.fillRect(x - 4, y - 24, 8, 4);
+          eCtx.fillRect(x - 6, y - 22, 3, 3);
+          eCtx.fillStyle = '#fbd38d';
+          eCtx.fillRect(x - 4, y - 20, 8, 6);
+          eCtx.fillStyle = '#c084fc';
+          eCtx.fillRect(x - 5, y - 14, 10, 9);
+          eCtx.fillStyle = '#475569';
+          eCtx.fillRect(x - 3, y - 5, 2, 5);
+          eCtx.fillRect(x + 2, y - 5, 2, 5);
+          eCtx.fillStyle = '#d97706';
+          eCtx.fillRect(x + 7, y - 16, 2, 16);
+          eCtx.fillRect(x + 5, y - 16, 4, 2);
+        } else {
+          eCtx.fillStyle = '#fbd38d';
+          eCtx.fillRect(bx + 7, by - 7, 9, 5);
+          eCtx.fillStyle = '#e2e8f0';
+          eCtx.fillRect(bx + 6, by - 9, 10, 3);
+          const zShift = Math.sin(now * 0.008) * 3;
+          eCtx.fillStyle = '#f8fafc';
+          eCtx.fillRect(bx + 24, by - 18 + zShift, 7, 2);
+          eCtx.fillRect(bx + 28, by - 23 + zShift, 6, 2);
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          elderOverlay.classList.remove('active');
+          isCutscenePlaying = false;
+          onComplete();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    /* --- คัตซีนอุกกาบาตตกลงมาแล้วไฟลุกเต็มจอ --- */
+    const cutsceneEl = document.getElementById('meteor-cutscene');
+    const mCanvas = document.getElementById('meteor-canvas');
+    const mCtx = mCanvas.getContext('2d');
+
+    function playMeteorCutscene(onComplete) {
+      isCutscenePlaying = true;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      mCanvas.width = Math.floor(w * dpr);
+      mCanvas.height = Math.floor(h * dpr);
+      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cutsceneEl.classList.add('active');
+
+      const meteors = Array.from({ length: 7 }, (_, idx) => ({
+        x: w * (0.15 + idx * 0.13) + (Math.random() - 0.5) * 90,
+        y: -80 - idx * 75,
+        vx: -5.5 - Math.random() * 2.5,
+        vy: 11 + Math.random() * 4,
+        radius: 18 + Math.random() * 14
+      }));
+
+      let startTime = null;
+      const duration = 1250;
+
+      function step(now) {
+        if (!startTime) startTime = now;
+        const progress = Math.min(1, (now - startTime) / duration);
+        mCtx.clearRect(0, 0, w, h);
+
+        if (progress > 0.52) {
+          const fireAlpha = Math.min(0.95, (progress - 0.52) * 2.4);
+          const grad = mCtx.createLinearGradient(0, h, 0, 0);
+          grad.addColorStop(0, `rgba(239, 68, 68, ${fireAlpha})`);
+          grad.addColorStop(0.55, `rgba(249, 115, 22, ${fireAlpha * 0.8})`);
+          grad.addColorStop(1, `rgba(254, 240, 138, ${fireAlpha * 0.45})`);
+          mCtx.fillStyle = grad;
+          mCtx.fillRect(0, 0, w, h);
+        }
+
+        for (const m of meteors) {
+          m.x += m.vx;
+          m.y += m.vy;
+
+          const tailGrad = mCtx.createLinearGradient(m.x, m.y, m.x - m.vx * 18, m.y - m.vy * 18);
+          tailGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+          tailGrad.addColorStop(0.45, 'rgba(249, 115, 22, 0.65)');
+          tailGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          mCtx.strokeStyle = tailGrad;
+          mCtx.lineWidth = m.radius * 0.9;
+          mCtx.lineCap = 'round';
+          mCtx.beginPath();
+          mCtx.moveTo(m.x, m.y);
+          mCtx.lineTo(m.x - m.vx * 18, m.y - m.vy * 18);
+          mCtx.stroke();
+
+          mCtx.fillStyle = '#451a03';
+          mCtx.beginPath();
+          mCtx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+          mCtx.fill();
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          cutsceneEl.classList.remove('active');
+          isCutscenePlaying = false;
+          onComplete();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    /* --- ฉากเต็มจอซากตึกพัง + ไฟขยับ + คนกับแมวนั่งตาเหนื่อยๆ --- */
+    const rCtx = ruinsBgCanvas.getContext('2d');
+    const ruinFlames = Array.from({ length: 28 }, (_, i) => ({
+      x: 8 + i * 8.5 + (Math.random() - 0.5) * 4,
+      baseY: 94 + (i % 3) * 3,
+      h: 10 + Math.random() * 18,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    function drawTiredEye(ctx, x, y) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, y, 3, 1);
+    }
+
+    function renderRuinsBg(now) {
+      if (bgMode === 'ruins') {
+        const t = now * 0.008;
+        rCtx.fillStyle = '#180a0e';
+        rCtx.fillRect(0, 0, 240, 120);
+
+        const blocks = [
+          { x: 4, y: 46, w: 34, h: 56 },
+          { x: 40, y: 66, w: 28, h: 36 },
+          { x: 70, y: 78, w: 22, h: 24 },
+          { x: 148, y: 74, w: 26, h: 28 },
+          { x: 176, y: 58, w: 30, h: 44 },
+          { x: 208, y: 40, w: 28, h: 62 }
+        ];
+        rCtx.fillStyle = '#2c1b22';
+        for (const b of blocks) rCtx.fillRect(b.x, b.y, b.w, b.h);
+
+        rCtx.fillStyle = '#3d282e';
+        rCtx.fillRect(0, 100, 240, 20);
+
+        for (const f of ruinFlames) {
+          const fh = f.h + Math.sin(t + f.phase) * 5;
+          rCtx.fillStyle = '#ef4444';
+          rCtx.fillRect(f.x - 3, f.baseY - fh * 0.65, 6, fh * 0.65);
+          rCtx.fillStyle = '#f97316';
+          rCtx.fillRect(f.x - 2, f.baseY - fh * 0.42, 4, fh * 0.42);
+          rCtx.fillStyle = '#fde047';
+          rCtx.fillRect(f.x - 1, f.baseY - fh * 0.2, 2, fh * 0.2);
+        }
+
+        const px = 104;
+        const py = 96;
+        rCtx.fillStyle = '#334155';
+        rCtx.fillRect(px - 4, py - 18, 9, 2);
+        rCtx.fillStyle = '#fbd38d';
+        rCtx.fillRect(px - 4, py - 16, 9, 7);
+        drawTiredEye(rCtx, px - 3, py - 13);
+        drawTiredEye(rCtx, px + 2, py - 13);
+        rCtx.fillStyle = '#38bdf8';
+        rCtx.fillRect(px - 4, py - 9, 9, 6);
+        rCtx.fillStyle = '#1e293b';
+        rCtx.fillRect(px - 4, py - 3, 12, 3);
+
+        const cx = 132;
+        const cy = 99;
+        rCtx.fillStyle = '#f59e0b';
+        rCtx.fillRect(cx - 5, cy - 8, 10, 7);
+        rCtx.fillRect(cx - 5, cy - 10, 2, 2);
+        rCtx.fillRect(cx + 3, cy - 10, 2, 2);
+        drawTiredEye(rCtx, cx - 4, cy - 6);
+        drawTiredEye(rCtx, cx + 1, cy - 6);
+      }
+      requestAnimationFrame(renderRuinsBg);
+    }
+    requestAnimationFrame(renderRuinsBg);
+
+    /* --- พื้นหลังโหมดออกกำลังกาย: ภูเขาสามเหลี่ยมสีน้ำตาลอ่อนสลับฟันปลา + ผู้หญิงผมบ๊อบยาวปิดหลัง --- */
+    const mBgCtx = meadowBgCanvas.getContext('2d');
+    const M_PIX = 5;
+    let mgw = 0;
+    let mgh = 0;
+    let meadowScroll = 0;
+
+    function resizeMeadow() {
+      mgw = Math.ceil(window.innerWidth / M_PIX);
+      mgh = Math.ceil(window.innerHeight / M_PIX);
+      meadowBgCanvas.width = mgw;
+      meadowBgCanvas.height = mgh;
+    }
+    resizeMeadow();
+
+    function drawPixelSun(ctx, cx, cy, pulse) {
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.72)';
+      ctx.fillRect(cx - 1, cy - 11 - pulse, 3, 4);
+      ctx.fillRect(cx - 1, cy + 8 + pulse, 3, 4);
+      ctx.fillRect(cx - 11 - pulse, cy - 1, 4, 3);
+      ctx.fillRect(cx + 8 + pulse, cy - 1, 4, 3);
+      ctx.fillRect(cx - 8 - pulse, cy - 8 - pulse, 2, 2);
+      ctx.fillRect(cx + 7 + pulse, cy - 8 - pulse, 2, 2);
+      ctx.fillRect(cx - 8 - pulse, cy + 7 + pulse, 2, 2);
+      ctx.fillRect(cx + 7 + pulse, cy + 7 + pulse, 2, 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(cx - 5, cy - 6, 11, 13);
+      ctx.fillRect(cx - 6, cy - 5, 13, 11);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(cx - 3, cy - 3, 4, 4);
+    }
+
+    function drawPixelCloud(ctx, x, y) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 3, y, 10, 3);
+      ctx.fillRect(x + 1, y + 2, 16, 4);
+      ctx.fillRect(x + 5, y - 2, 6, 3);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(x + 2, y + 5, 14, 2);
+    }
+
+    function drawTriangleHill(ctx, baseX, baseY, width, height, color) {
+      const steps = Math.max(4, height);
+      for (let i = 0; i < steps; i++) {
+        const ratio = (i + 1) / steps;
+        const rowW = Math.max(2, Math.round(width * ratio));
+        const rx = Math.round(baseX - rowW / 2);
+        const ry = Math.round(baseY - height + i);
+        ctx.fillStyle = color;
+        ctx.fillRect(rx, ry, rowW, 1);
+      }
+    }
+
+    function drawPineTree(ctx, x, baseY) {
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x - 1, baseY - 3, 3, 3);
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(x - 6, baseY - 7, 13, 4);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(x - 5, baseY - 11, 11, 4);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(x - 3, baseY - 15, 7, 4);
+      ctx.fillRect(x - 1, baseY - 17, 3, 2);
+    }
+
+    function drawMeadowCat(x, footY, step) {
+      const px = Math.round(x);
+      const py = Math.round(footY);
+      mBgCtx.fillStyle = '#f59e0b';
+      mBgCtx.fillRect(px - 5, py - 5 + (step === 0 ? 0 : 1), 2, 2);
+      mBgCtx.fillRect(px - 3, py - 4, 6, 3);
+      mBgCtx.fillRect(px + 2, py - 6, 3, 3);
+      mBgCtx.fillRect(px + 2, py - 7, 1, 1);
+      mBgCtx.fillRect(px + 4, py - 7, 1, 1);
+      mBgCtx.fillStyle = '#0f172a';
+      mBgCtx.fillRect(px + 4, py - 5, 1, 1);
+      mBgCtx.fillStyle = '#d97706';
+      mBgCtx.fillRect(px - 2 + step, py - 1, 1, 1);
+      mBgCtx.fillRect(px + 2 - step, py - 1, 1, 1);
+    }
+
+    function drawMeadowPerson(x, footY, step) {
+      const px = Math.round(x);
+      const py = Math.round(footY);
+      mBgCtx.fillStyle = '#334155';
+      mBgCtx.fillRect(px - 2, py - 14, 5, 2);
+      mBgCtx.fillStyle = '#fbd38d';
+      mBgCtx.fillRect(px - 2, py - 12, 5, 4);
+      mBgCtx.fillStyle = '#0f172a';
+      mBgCtx.fillRect(px + 1, py - 11, 1, 1);
+      mBgCtx.fillStyle = '#0284c7';
+      mBgCtx.fillRect(px - 2, py - 8, 5, 5);
+      mBgCtx.fillStyle = '#1e293b';
+      mBgCtx.fillRect(px - 2, py - 3, 2, step === 0 ? 3 : 2);
+      mBgCtx.fillRect(px + 1, py - 3, 2, step === 0 ? 2 : 3);
+    }
+
+    function drawBobWalker(x, footY, step) {
+      const px = Math.round(x);
+      const py = Math.round(footY);
+      // ผมบ๊อบยาวปิดท้ายทอยและด้านหลัง
+      mBgCtx.fillStyle = '#1e293b';
+      mBgCtx.fillRect(px - 4, py - 15, 7, 3);
+      mBgCtx.fillRect(px - 5, py - 13, 3, 7);
+      mBgCtx.fillRect(px + 2, py - 13, 2, 5);
+      // หน้า
+      mBgCtx.fillStyle = '#fbd38d';
+      mBgCtx.fillRect(px - 2, py - 12, 4, 4);
+      mBgCtx.fillStyle = '#0f172a';
+      mBgCtx.fillRect(px + 1, py - 11, 1, 1);
+      // เสื้อชมพู + กระโปรงบานเล็กน้อยให้ดูเป็นผู้หญิงชัด
+      mBgCtx.fillStyle = '#ec4899';
+      mBgCtx.fillRect(px - 2, py - 8, 5, 3);
+      mBgCtx.fillStyle = '#f472b6';
+      mBgCtx.fillRect(px - 3, py - 5, 7, 2);
+      // ขา
+      mBgCtx.fillStyle = '#fbd38d';
+      mBgCtx.fillRect(px - 2, py - 3, 2, step === 0 ? 3 : 2);
+      mBgCtx.fillRect(px + 1, py - 3, 2, step === 0 ? 2 : 3);
+    }
+
+    function renderMeadowBg(now) {
+      if (bgMode === 'meadow') {
+        meadowScroll += 0.35;
+        const groundY = Math.floor(mgh * 0.85);
+        const wallTop = Math.floor(mgh * 0.72);
+        const horizonY = Math.floor(mgh * 0.64);
+
+        mBgCtx.fillStyle = '#38bdf8';
+        mBgCtx.fillRect(0, 0, mgw, Math.floor(horizonY * 0.45));
+        mBgCtx.fillStyle = '#7dd3fc';
+        mBgCtx.fillRect(0, Math.floor(horizonY * 0.45), mgw, horizonY);
+
+        const pulse = Math.floor(Math.sin(now * 0.004) * 1.5 + 1);
+        drawPixelSun(mBgCtx, mgw - 26, 18, pulse);
+
+        const cloudShift = Math.floor((meadowScroll * 0.14) % (mgw + 48));
+        for (let i = 0; i < 4; i++) {
+          const cx = ((i * 78 - cloudShift) % (mgw + 48) + (mgw + 48)) % (mgw + 48) - 24;
+          const cy = 10 + (i % 2) * 10;
+          drawPixelCloud(mBgCtx, cx, cy);
+        }
+
+        // ภูเขาสามเหลี่ยมสีน้ำตาลอ่อน 3 ลูก เตี้ย-ยาว สลับฟันปลา
+        const span = 180;
+        const hillShift = Math.floor((meadowScroll * 0.14) % span);
+        for (let base = -span; base < mgw + span; base += span) {
+          const bx = base - hillShift;
+          drawTriangleHill(mBgCtx, bx + 32, horizonY, 68, 14, '#d6b38c');
+          drawTriangleHill(mBgCtx, bx + 86, horizonY, 84, 21, '#c8a27a');
+          drawTriangleHill(mBgCtx, bx + 144, horizonY, 62, 12, '#debF9b');
+        }
+
+        // แถบหญ้าหลังกำแพง + ต้นสนพิเซล
+        mBgCtx.fillStyle = '#22c55e';
+        mBgCtx.fillRect(0, horizonY, mgw, wallTop - horizonY);
+        const treeShift = Math.floor((meadowScroll * 0.25) % 42);
+        for (let x = -42; x < mgw + 42; x += 42) {
+          drawPineTree(mBgCtx, x - treeShift + 14, wallTop + 1);
+        }
+
+        // กำแพงอิฐเตี้ยๆ
+        mBgCtx.fillStyle = '#9a3412';
+        mBgCtx.fillRect(0, wallTop, mgw, groundY - wallTop);
+        const brickShift = Math.floor(meadowScroll % 12);
+        mBgCtx.fillStyle = '#c2410c';
+        for (let y = wallTop + 2; y < groundY - 1; y += 5) {
+          const rowOff = (Math.floor(y / 5) % 2) * 6;
+          for (let x = -12; x < mgw + 12; x += 12) {
+            mBgCtx.fillRect(x - brickShift + rowOff, y, 9, 3);
+          }
+        }
+        mBgCtx.fillStyle = '#fed7aa';
+        mBgCtx.fillRect(0, wallTop, mgw, 2);
+
+        // ทุ่งหญ้า + ลำธาร + ดอกไม้
+        mBgCtx.fillStyle = '#16a34a';
+        mBgCtx.fillRect(0, groundY, mgw, mgh - groundY);
+        const streamY = groundY + 4;
+        mBgCtx.fillStyle = '#38bdf8';
+        mBgCtx.fillRect(0, streamY, mgw, 6);
+        mBgCtx.fillStyle = '#bae6fd';
+        const waveShift = Math.floor((meadowScroll * 0.8) % 18);
+        for (let x = -18; x < mgw + 18; x += 18) {
+          mBgCtx.fillRect(x - waveShift, streamY + 2, 7, 1);
+        }
+
+        const flowerShift = Math.floor((meadowScroll * 0.5) % 26);
+        const flowerColors = ['#f472b6', '#fde047', '#ffffff', '#fb7185'];
+        for (let i = 0, x = -26; x < mgw + 26; x += 26, i++) {
+          const fx = x - flowerShift;
+          const fy = groundY + 12 + (i % 2) * 4;
+          mBgCtx.fillStyle = flowerColors[i % flowerColors.length];
+          mBgCtx.fillRect(fx, fy, 2, 2);
+        }
+
+        const step = Math.floor(now / 210) % 2;
+        const centerX = Math.floor(mgw * 0.5);
+        drawMeadowCat(centerX - 28, groundY + 1, step);
+        drawMeadowPerson(centerX - 6, groundY + 1, step);
+        drawBobWalker(centerX + 20, groundY + 1, step);
+      }
+      requestAnimationFrame(renderMeadowBg);
+    }
+    requestAnimationFrame(renderMeadowBg);
+
+    /* --- เปลวไฟเสมือนจริงพุ่งขึ้นข้างบน --- */
+    const realFireCanvas = document.getElementById('canvas-real-fire');
+    const rfCtx = realFireCanvas.getContext('2d');
+    const fireParticles = Array.from({ length: 42 }, () => ({
+      x: 90,
+      y: 155,
+      vx: 0,
+      vy: 0,
+      life: Math.random(),
+      size: 6
+    }));
+
+    function resetParticle(p) {
+      const angle = (Math.random() - 0.5) * Math.PI * 0.95;
+      p.x = 90 + Math.sin(angle) * 58;
+      p.y = 152 + Math.cos(angle) * 14;
+      p.vx = (Math.random() - 0.5) * 0.9;
+      p.vy = -(1.4 + Math.random() * 2.4);
+      p.life = 0;
+      p.size = 12 + Math.random() * 14;
+    }
+    fireParticles.forEach(resetParticle);
+
+    function renderRealFire() {
+      rfCtx.clearRect(0, 0, realFireCanvas.width, realFireCanvas.height);
+      for (const p of fireParticles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx += (Math.random() - 0.5) * 0.14;
+        p.life += 0.024 + Math.random() * 0.015;
+        if (p.life >= 1) resetParticle(p);
+
+        const alpha = Math.sin(p.life * Math.PI) * 0.72;
+        const radius = p.size * (1 - p.life * 0.55);
+        const grad = rfCtx.createRadialGradient(p.x, p.y, 1, p.x, p.y, radius);
+        grad.addColorStop(0, `rgba(255, 251, 235, ${alpha})`);
+        grad.addColorStop(0.32, `rgba(251, 191, 36, ${alpha * 0.85})`);
+        grad.addColorStop(0.68, `rgba(249, 115, 22, ${alpha * 0.55})`);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        rfCtx.fillStyle = grad;
+        rfCtx.beginPath();
+        rfCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        rfCtx.fill();
+      }
+      requestAnimationFrame(renderRealFire);
+    }
+    requestAnimationFrame(renderRealFire);
+
+    /* --- พื้นหลัง: เกม Pixel เลื่อนข้าง (คนหรือผู้หญิงแก่ + แมว กระโดดข้ามตึก) --- */
+    const bgCtx = bgCanvas.getContext('2d');
+    const PIX = 4;
+
+    let gw = 0;
+    let gh = 0;
+    let buildings = [];
+    let runner = { x: 46, y: 0, vy: 0, onGround: true, stepTimer: 0 };
+    let cat = { x: 26, y: 0, vy: 0, onGround: true, stepTimer: 0 };
+    let bgStars = [];
+
+    function makeBuilding(startX) {
+      const w = 18 + Math.floor(Math.random() * 18);
+      const h = 14 + Math.floor(Math.random() * 18);
+      const gap = 3 + Math.floor(Math.random() * 6);
+      const windows = [];
+      for (let wy = 4; wy < h - 3; wy += 4) {
+        for (let wx = 3; wx < w - 3; wx += 4) {
+          if (Math.random() > 0.35) {
+            windows.push({ wx, wy, lit: Math.random() > 0.45 });
+          }
+        }
+      }
+      return { x: startX, w, h, gap, windows };
+    }
+
+    function getGroundY(x) {
+      for (const b of buildings) {
+        if (x >= b.x - 1 && x <= b.x + b.w) return gh - b.h;
+      }
+      return null;
+    }
+
+    function resizeBg() {
+      gw = Math.ceil(window.innerWidth / PIX);
+      gh = Math.ceil(window.innerHeight / PIX);
+      bgCanvas.width = gw;
+      bgCanvas.height = gh;
+
+      bgStars = Array.from({ length: 48 }, () => ({
+        x: Math.floor(Math.random() * gw),
+        y: Math.floor(Math.random() * gh * 0.62),
+        size: Math.random() > 0.8 ? 2 : 1,
+        phase: Math.random() * Math.PI * 2
+      }));
+
+      buildings = [];
+      let bx = -10;
+      while (bx < gw + 60) {
+        const b = makeBuilding(bx);
+        buildings.push(b);
+        bx += b.w + b.gap;
+      }
+
+      runner.x = Math.floor(gw * 0.28);
+      cat.x = runner.x - 16;
+      runner.y = getGroundY(runner.x) ?? gh - 20;
+      cat.y = getGroundY(cat.x) ?? gh - 20;
+    }
+
+    function updateEntity(ent, isCat) {
+      const lookAhead = isCat ? 5 : 6;
+      const curGround = getGroundY(ent.x);
+      const nextGround = getGroundY(ent.x + lookAhead);
+
+      if (ent.onGround) {
+        if (nextGround === null || (curGround !== null && nextGround < curGround)) {
+          ent.vy = isCat ? -2.9 : -3.2;
+          ent.onGround = false;
+        }
+      }
+
+      ent.vy += 0.24;
+      ent.y += ent.vy;
+
+      const landY = getGroundY(ent.x);
+      if (landY !== null && ent.y >= landY && ent.vy >= 0) {
+        ent.y = landY;
+        ent.vy = 0;
+        ent.onGround = true;
+      } else if (landY === null && ent.y > gh - 10) {
+        ent.y = gh - 14;
+        ent.vy = -2.2;
+        ent.onGround = false;
+      }
+      ent.stepTimer += 1;
+    }
+
+    function drawPixelPerson(x, footY, step, isElder) {
+      const px = Math.round(x);
+      const py = Math.round(footY);
+      if (isElder) {
+        bgCtx.fillStyle = '#e2e8f0';
+        bgCtx.fillRect(px - 2, py - 14, 5, 2);
+        bgCtx.fillRect(px - 4, py - 13, 2, 2);
+        bgCtx.fillStyle = '#fbd38d';
+        bgCtx.fillRect(px - 2, py - 12, 5, 4);
+        bgCtx.fillStyle = '#0f172a';
+        bgCtx.fillRect(px + 1, py - 11, 1, 1);
+        bgCtx.fillStyle = '#c084fc';
+        bgCtx.fillRect(px - 2, py - 8, 5, 5);
+        bgCtx.fillStyle = '#475569';
+        bgCtx.fillRect(px - 2, py - 3, 2, step === 0 ? 3 : 2);
+        bgCtx.fillRect(px + 1, py - 3, 2, step === 0 ? 2 : 3);
+        bgCtx.fillStyle = '#d97706';
+        bgCtx.fillRect(px + 4, py - 10, 1, 10);
+        bgCtx.fillRect(px + 3, py - 10, 2, 1);
+      } else {
+        bgCtx.fillStyle = '#334155';
+        bgCtx.fillRect(px - 2, py - 14, 5, 2);
+        bgCtx.fillStyle = '#fbd38d';
+        bgCtx.fillRect(px - 2, py - 12, 5, 4);
+        bgCtx.fillStyle = '#0f172a';
+        bgCtx.fillRect(px + 1, py - 11, 1, 1);
+        bgCtx.fillStyle = '#38bdf8';
+        bgCtx.fillRect(px - 2, py - 8, 5, 5);
+        bgCtx.fillStyle = '#1e293b';
+        bgCtx.fillRect(px - 2, py - 3, 2, step === 0 ? 3 : 2);
+        bgCtx.fillRect(px + 1, py - 3, 2, step === 0 ? 2 : 3);
+      }
+    }
+
+    function drawPixelCat(x, footY, step) {
+      const px = Math.round(x);
+      const py = Math.round(footY);
+      bgCtx.fillStyle = '#f59e0b';
+      bgCtx.fillRect(px - 5, py - 5 + (step === 0 ? 0 : 1), 2, 2);
+      bgCtx.fillRect(px - 3, py - 4, 6, 3);
+      bgCtx.fillRect(px + 2, py - 6, 3, 3);
+      bgCtx.fillRect(px + 2, py - 7, 1, 1);
+      bgCtx.fillRect(px + 4, py - 7, 1, 1);
+      bgCtx.fillStyle = '#0f172a';
+      bgCtx.fillRect(px + 4, py - 5, 1, 1);
+      bgCtx.fillStyle = '#d97706';
+      bgCtx.fillRect(px - 2 + step, py - 1, 1, 1);
+      bgCtx.fillRect(px + 2 - step, py - 1, 1, 1);
+    }
+
+    function renderBg(now) {
+      if (bgMode === 'city' || bgMode === 'elderCity') {
+        bgCtx.fillStyle = '#090d16';
+        bgCtx.fillRect(0, 0, gw, gh);
+
+        for (const s of bgStars) {
+          const bright = Math.sin(now * 0.002 + s.phase) > 0;
+          bgCtx.fillStyle = bright ? 'rgba(226,232,240,0.45)' : 'rgba(148,163,184,0.2)';
+          bgCtx.fillRect(s.x, s.y, s.size, s.size);
+        }
+
+        const speed = 0.42;
+        for (const b of buildings) b.x -= speed;
+
+        if (buildings.length && buildings[0].x + buildings[0].w < -12) buildings.shift();
+        const last = buildings[buildings.length - 1];
+        if (last && last.x + last.w + last.gap < gw + 40) {
+          buildings.push(makeBuilding(last.x + last.w + last.gap));
+        }
+
+        for (const b of buildings) {
+          const bx = Math.floor(b.x);
+          const by = gh - b.h;
+          bgCtx.fillStyle = '#151c2c';
+          bgCtx.fillRect(bx, by, b.w, b.h);
+          bgCtx.fillStyle = '#24304a';
+          bgCtx.fillRect(bx, by, b.w, 2);
+
+          for (const win of b.windows) {
+            bgCtx.fillStyle = win.lit ? 'rgba(251, 191, 36, 0.32)' : 'rgba(30, 41, 59, 0.7)';
+            bgCtx.fillRect(bx + win.wx, by + win.wy, 2, 2);
+          }
+        }
+
+        updateEntity(runner, false);
+        updateEntity(cat, true);
+
+        drawPixelPerson(runner.x, runner.y, Math.floor(runner.stepTimer / 9) % 2, bgMode === 'elderCity');
+        drawPixelCat(cat.x, cat.y, Math.floor(cat.stepTimer / 7) % 2);
+      }
+      requestAnimationFrame(renderBg);
+    }
+
+    resizeBg();
+    requestAnimationFrame(renderBg);
+    window.addEventListener('resize', () => {
+      resizeBg();
+      resizeMeadow();
+    });
+
+    /* --- ตัวการ์ตูน Pixel ในวงกลมทั้ง 3 --- */
+    function drawGrid(ctx, grid, palette) {
+      if (!ctx || !Array.isArray(grid)) return;
+      ctx.clearRect(0, 0, 24, 24);
+      for (let y = 0; y < grid.length; y++) {
+        const row = grid[y] || '';
+        for (let x = 0; x < Math.min(row.length, 24); x++) {
+          const ch = row[x];
+          if (ch === '.' || !palette[ch]) continue;
+          ctx.fillStyle = palette[ch];
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+
+    const palette = {
+      s: '#fbd38d',
+      h: '#1f2937',
+      b: '#38bdf8',
+      g: '#4ade80',
+      r: '#ef4444',
+      w: '#f8fafc',
+      d: '#0f172a',
+      m: '#60a5fa'
+    };
+
+    const workoutCtx = document.getElementById('canvas-workout')?.getContext('2d');
+    const workoutFrames = [
+      [
+        '........................',
+        '....g..bbbbbbbbbbbb..g..',
+        '....g..hhhhhhhhhhhh..g..',
+        '....g.....ssssss.....g..',
+        '....g.....s.s..s.....g..',
+        '....g.....ssssss.....g..',
+        '....g...ssbbbbbbss...g..',
+        '....g..s..bbbbbb..s..g..',
+        '....ggggggbbbbbbgggggg..',
+        '..........bbbbbb........',
+        '..........hh..hh........',
+        '..........hh..hh........',
+        '..........hh..hh........',
+        '.........ww....ww.......',
+        '........................'
+      ],
+      [
+        '........................',
+        '........................',
+        '........................',
+        '..........ssssss........',
+        '..........s.s..s........',
+        '..........ssssss........',
+        '........ssbbbbbbss......',
+        '.......s..bbbbbb..s.....',
+        '....g..s..bbbbbb..s..g..',
+        '....g..ggggbbbbgggg..g..',
+        '....ggggggbbbbbbgggggg..',
+        '..........hh..hh........',
+        '..........hh..hh........',
+        '.........ww....ww.......',
+        '........................'
+      ]
+    ];
+
+    const liarCtx = document.getElementById('canvas-not-ready')?.getContext('2d');
+    const judgeXFrames = [
+      [
+        '........................',
+        '..............rrrrr.....',
+        '.............rwwwwwr....',
+        '............rwrrwrrwr...',
+        '............rwwrrrwwr...',
+        '............rwrrwrrwr...',
+        '.............rwwwwwr....',
+        '.....hhhhhh...rrrrr.....',
+        '....hssssssh....d.......',
+        '....s.d..d.s....d.......',
+        '....s..ss..s...ss.......',
+        '....sbbbbbbsssss........',
+        '....bbbbbbbb............',
+        '....hh....hh............',
+        '........................'
+      ],
+      [
+        '..............rrrrr.....',
+        '.............rwwwwwr....',
+        '............rwrrwrrwr...',
+        '............rwwrrrwwr...',
+        '............rwrrwrrwr...',
+        '.............rwwwwwr....',
+        '..............rrrrr.....',
+        '.....hhhhhh.....d.......',
+        '....hssssssh....d.......',
+        '....s.d..d.s...ss.......',
+        '....s..ss..s..ss........',
+        '....sbbbbbbsss..........',
+        '....bbbbbbbb............',
+        '....hh....hh............',
+        '........................'
+      ]
+    ];
+
+    const tiredCtx = document.getElementById('canvas-tired')?.getContext('2d');
+    const tiredFrames = [
+      [
+        '........................',
+        '...............w.w.w....',
+        '.................w......',
+        '................w.w.w...',
+        '........................',
+        '........................',
+        '........................',
+        '....mm..................',
+        '....mm..wwww............',
+        '....mm..wwww..bbbbbbbb..',
+        '....mmmmmmmmbbbbbbbbbb..',
+        '....mmmmmmmmbbbbbbbbbb..',
+        '....mm..............mm..',
+        '........................',
+        '........................'
+      ],
+      [
+        '........................',
+        '............w.w.w.......',
+        '..............w.........',
+        '.............w.w.w......',
+        '........................',
+        '........................',
+        '....mm..................',
+        '....mm..wwww............',
+        '....mm..wwww..bbbbbbbb..',
+        '....mmmmmmmmbbbbbbbbbb..',
+        '....mmmmmmmmbbbbbbbbbb..',
+        '....mm..............mm..',
+        '........................',
+        '........................',
+        '........................'
+      ]
+    ];
+
+    let frameIdx = 0;
+    function renderPixels() {
+      drawGrid(workoutCtx, workoutFrames[frameIdx], palette);
+      drawGrid(liarCtx, judgeXFrames[frameIdx], palette);
+      drawGrid(tiredCtx, tiredFrames[frameIdx], palette);
+      frameIdx = (frameIdx + 1) % 2;
+    }
+
+    renderPixels();
+    setInterval(renderPixels, 420);
+  </script>
+</body>
+</html>
